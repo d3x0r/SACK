@@ -104,6 +104,20 @@ static int gatherString( CTEXTSTR msg, CTEXTSTR *msg_input, size_t msglen, TEXTS
 	while( (n = (*msg_input) - msg), ((n < msglen) && (c = GetUtfChar( msg_input ))) && (status >= 0) )
 	{
 		(*col)++;
+		if( cr_escaped ) {
+			// A backslash before a line ending continues the string, and CR LF is one
+			// line ending, so an LF here belongs to the CR that set this.  Anything else
+			// is ordinary input rather than an escape -- the closing quote and a backslash
+			// included, which this test could not see where it used to sit, below the
+			// branches for those: "a\<CR>n" gave a newline and the quote in "a\<CR>"
+			// did not close the string.
+			cr_escaped = FALSE;
+			if( c == '\n' ) {
+				line[0]++;
+				col[0] = 1;
+				continue;
+			}
+		}
 		if( c == '\\' )
 		{
 			if( escape ) {
@@ -123,26 +137,20 @@ static int gatherString( CTEXTSTR msg, CTEXTSTR *msg_input, size_t msglen, TEXTS
 		}
 		else
 		{
-			if( cr_escaped ) {
-				cr_escaped = FALSE;
-				if( c == '\n' ) {
-					line[0]++;
-					col[0] = 1;
-					escape = FALSE;
-					continue;
-				}
-			}
 			if( escape )
 			{
 				switch( c )
 				{
 				case '\r':
+					// \ CR : a continuation; if LF follows it is counted there.  The escape
+					// ends with the CR -- only the LF of a CR LF pair still belongs to it, and
+					// the cr_escaped test at the top of the loop takes care of that one.
 					cr_escaped = TRUE;
+					escape = FALSE;
 					continue;
 				case '\n':
 					line[0]++;
 					col[0] = 1;
-					if( cr_escaped ) cr_escaped = FALSE;
 					// fall through to clear escape status <CR><LF> support.
 				case 2028: // LS (Line separator)
 				case 2029: // PS (paragraph separate)
