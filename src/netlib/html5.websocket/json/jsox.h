@@ -89,6 +89,11 @@ enum jsox_word_char_states {
 	JSOX_WORD_POS_CLASS_VALUES, // 37
 };
 
+// How deeply an object or array used as an object key may nest.  A fixed depth
+// keeps the parser allocation-free on this path; a key nested deeper than this
+// is a parse error rather than a reallocation.
+#define JSOX_MAX_COMPLEX_NAME_DEPTH 64
+
 enum jsox_parse_context_modes {
 	JSOX_CONTEXT_UNKNOWN = 0,
 	JSOX_CONTEXT_IN_ARRAY = 1,
@@ -169,6 +174,9 @@ struct jsox_parse_context {
 	enum jsox_parse_context_modes context;
 	enum jsox_parse_object_context_modes objectContext;
 	PDATALIST *elements;
+	// whether the name parked here is an object or array used as the key, so the
+	// flag comes back with it when this container closes
+	LOGICAL bNameIsComplex;
 	char *name;	
 	size_t nameLen;	
 	char *className;
@@ -261,6 +269,23 @@ struct jsox_parse_state {
 	TEXTRUNE gatheringCodeLastChar; 
 	int codeDepth; /* string overload with code */
 	LOGICAL gatheringNumber;
+
+	// An object or array used as an object key: `map{{id:1}:x}`.  The opening
+	// bracket is the quote and its matching close the mate, with nesting counted
+	// and strings and comments stepped over, so `map{/*}*/{a:1}:2}` and
+	// `map{{a:1/*}*/}:2}` both read.  The key's text is collected the way a field
+	// name is -- into val.string, so it is relocated with everything else when an
+	// output buffer has to grow across a write() -- and handed to the consumer at
+	// the ':' with bNameIsComplex set.
+	LOGICAL gatheringComplexName;  // inside the brackets now
+	LOGICAL nameIsComplex;         // collected, waiting for its ':'
+	// the closers still owed, innermost last; a '}' closes only a '{'
+	int complexNameDepth;
+	char complexNameClose[JSOX_MAX_COMPLEX_NAME_DEPTH];
+	TEXTRUNE complexNameQuote;     // 0, or the quote whose string is being stepped over
+	LOGICAL complexNameEscape;
+	int complexNameComment;        // 0 none, 1 saw '/', 2 in '//', 3 in '/*', 4 saw '*'
+
 	LOGICAL numberExponent;
 	LOGICAL numberFromHex;
 	LOGICAL numberFromDate;

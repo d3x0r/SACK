@@ -137,6 +137,13 @@ struct jsox_value_container {
 	PDATALIST *_contains;  // acutal source datalist(?)
 	char *className;  // if VALUE_OBJECT or VALUE_TYPED_ARRAY; this may be non NULL indicating what the class name is.
 	size_t classNameLen;
+	// TRUE when `name` is an object or array used as the key rather than a field
+	// name -- `map{{id:1}:x}` and `map{[1,2]:x}` give the names `{id:1}` and
+	// `[1,2]`.  The text is copied out of the document verbatim, and nothing about
+	// it distinguishes it from a quoted name of the same characters, so the
+	// consumer is told which it is: pass the name back through the parser as a
+	// document of its own to get the key's value, or keep using it as a string.
+	LOGICAL bNameIsComplex;
 };
 
 
