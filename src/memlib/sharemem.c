@@ -113,6 +113,11 @@ static uintptr_t masks[33] = { makeULong(0), makeULong(0), makeULong(1), 0
 //#define CHUNK_SIZE(pData) ( ( (pData)?( (uint16_t*)(pData))[-1]:0 ) +offsetof( CHUNK, byData ) ) )
 #define CHUNK_SIZE ( offsetof( CHUNK, byData ) )
 #define MEM_SIZE  ( offsetof( MEM, pRoot ) )
+// What InitHeap() spends off the front of a fresh region before any of it can be
+// handed out: it removes sizeof(MEM), and then MEM_SIZE and the root chunk's own
+// header a second time.  So a region always hands out this much less than it maps,
+// and asking for a region exactly the size wanted gets one that cannot hold it.
+#define SPACE_OVERHEAD ( sizeof( MEM ) + MEM_SIZE + CHUNK_SIZE )
 
 // using lower level syslog bypasses some allocation requirements...
 
@@ -1731,6 +1736,16 @@ uintptr_t GetFileSize( int fd )
 		AddSpace( NULL, 0, 0, pMem, dwSize, TRUE );
 	}
 #endif
+	// A region smaller than its own bookkeeping cannot be a heap.  dwSize is
+	// unsigned, so without this the subtractions below wrap to a huge value and the
+	// root chunk claims to own memory that was never mapped -- SetHeapUnit() takes
+	// any size, and the first allocation out of such a heap writes past the end.
+	if( dwSize <= SPACE_OVERHEAD )
+	{
+		ll_lprintf( "Region of %" _PTRSZVALfs " bytes is too small to be a heap; %" _PTRSZVALfs " of it would go to its own tracking."
+		          , dwSize, (uintptr_t)SPACE_OVERHEAD );
+		return FALSE;
+	}
 	// the size passed is the full size of the memory, so we need to remove sizeof(MEM)
 	// so there is room to track heap info at the start of the heap.
 	dwSize -= sizeof( MEM );
@@ -1961,6 +1976,7 @@ POINTER HeapAllocateAlignedEx( PMEM pHeap, size_t dwSize, uint16_t alignment DBG
 		PSPACE pMemSpace;
 		uint32_t dwPad = 0;
 		uint32_t dwMin = 0;
+		int nExpands = 0; // how many times this request has mapped a new region
 		intptr_t mask;
 		if( alignment > ( sizeof( masks ) / sizeof( masks[0] ) ) )
 			mask = ( ~( (uintptr_t)( alignment - 1 ) ) );
@@ -2086,16 +2102,28 @@ POINTER HeapAllocateAlignedEx( PMEM pHeap, size_t dwSize, uint16_t alignment DBG
 		}
 		if( !pc )
 		{
-			if( dwSize < SYSTEM_CAPACITY )
+			// The request has to fit in what a region hands out, not in what it maps.
+			// This compared against SYSTEM_CAPACITY itself, so a request within
+			// SPACE_OVERHEAD of it -- from about 524080 to 524288 bytes with the
+			// default 512K unit -- asked for a region of exactly SYSTEM_CAPACITY,
+			// got one whose root chunk was smaller than the request, failed the
+			// search, and arrived back here to map another one just like it.  That
+			// repeated until the system refused, so an allocation of about half a
+			// megabyte took every mapping it could get and then failed anyway with
+			// "Failed to expand space by 524288".
+			if( dwSize + SPACE_OVERHEAD <= SYSTEM_CAPACITY )
 			{
-				if( ExpandSpace( pMem, SYSTEM_CAPACITY ) )
+				// One expansion is enough: the region above is built to hold dwSize,
+				// so the retry can only come back empty if another thread took it
+				// first.  Bounded so that a miscalculation here can never spin.
+				if( nExpands++ < 4 && ExpandSpace( pMem, SYSTEM_CAPACITY ) )
 					goto search_for_free_memory;
 			}
 			else
 			{
 				// after 1 allocation, need a free chunk at end...
 				// and let's just have a couple more to spaere.
-				if( ExpandSpace( pMem, dwSize + 4096 + (CHUNK_SIZE*4) + MEM_SIZE + 8 * MAGIC_SIZE ) )
+				if( nExpands++ < 4 && ExpandSpace( pMem, dwSize + SPACE_OVERHEAD + 4096 + (CHUNK_SIZE*4) + 8 * MAGIC_SIZE ) )
 				{
 #ifndef NO_LOGGING
 					//ll__lprintf(DBG_RELAY)( "Creating a new expanded space... %" _size_fs, dwSize + (CHUNK_SIZE*4) + MEM_SIZE + 8 * MAGIC_SIZE );
