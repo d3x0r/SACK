@@ -161,7 +161,6 @@ static void InitFrame( void )
 {
 	if( !l.frame )
 	{
-		PLIST translations;
 		l.frame = CreateFrame( "Edit Translations", 0, 0, 900, 500, 0, NULL );
 		l.pc_translations = MakeNamedControl( l.frame, COMBOBOX_CONTROL_NAME, 5, 5, 250, 21, 0 );
 		SetComboBoxSelChangeHandler( l.pc_translations, TranslationSelected, 0 );
@@ -182,7 +181,6 @@ static void InitFrame( void )
 			int stops[2] = { 0, 445 };
 			SetListBoxTabStops( l.pc_translation_text, 2, stops );
 		}
-		translations = GetTranslations();
 		FillBaseInformation();
 	}
 }
