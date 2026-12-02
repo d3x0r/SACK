@@ -152,6 +152,19 @@ static void jsox_state_init( struct jsox_parse_state *state )
 	state->complete_at_end = FALSE;
 	state->gatheringString = FALSE;
 	state->gatheringNumber = FALSE;
+	// The string gatherer's own state, which has to live across a write() that splits
+	// a string.  A state fresh from the pool kept whatever the last parse left here, so
+	// a document that ended part-way through an escape poisoned the next one: a plain
+	// "\n\r" came back as the fault "parsing hex of \x".  Nothing showed
+	// it while a finished parse state was never returned to the pool, since every parse
+	// then got untouched memory.
+	state->escape = FALSE;
+	state->cr_escaped = FALSE;
+	state->unicodeWide = FALSE;
+	state->stringUnicode = FALSE;
+	state->stringHex = FALSE;
+	state->hex_char = 0;
+	state->hex_char_len = 0;
 
 	state->val.bNameIsComplex = FALSE;
 	state->gatheringComplexName = FALSE;

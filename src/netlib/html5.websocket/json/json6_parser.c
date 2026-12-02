@@ -1480,6 +1480,10 @@ LOGICAL json6_parse_message( const char * msg
 	state->complete_at_end = TRUE;
 	logTick(1);
 	int result = json6_parse_add_data( state, msg, msglen );
+	// the state a previous failure kept for json_parse_get_error(); the caller has had
+	// its chance to read it by now.  Overwriting last_parse_state below without this
+	// leaked a whole parse state for every document that failed to parse.
+	if( jpsd.last_parse_state ) json_parse_dispose_state( &jpsd.last_parse_state );
 	//logTick(3);
 	if( result > 0 ) {
 		logTick(4);
@@ -1525,7 +1529,14 @@ void getJson6Ticks( int *tickBuf ) {
 struct json_parse_state *json6_get_message_parser( void ) {
 	//lprintf( "Return simple json6 parser:%p", jpsd.pendingParsers6 );
 	//DebugBreak();
-	return (struct json_parse_state*)GetLink( &jpsd.pendingParsers6, 0); // need to pass this a message to find the thing.
+	// the list holds `struct pendingParser`, whose first member is the message rather
+	// than the state, so casting the node to a parse state handed back something whose
+	// first field was a PDATALIST*.  No caller has ever used this, which is why it went
+	// unnoticed.
+	{
+		struct pendingParser* pp = (struct pendingParser*)GetLink( &jpsd.pendingParsers6, 0 ); // need to pass this a message to find the thing.
+		return pp ? pp->state : NULL;
+	}
 }
 
 void json6_dispose_message( PDATALIST *msg_data )
