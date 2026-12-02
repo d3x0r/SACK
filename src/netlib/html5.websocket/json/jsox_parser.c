@@ -3286,6 +3286,13 @@ void jsox_parse_dispose_state( struct jsox_parse_state **ppState ) {
 
 	while( (old_context = (struct jsox_parse_context *)PopLink( state->context_stack )) ) {
 		//lprintf( "warning unclosed contexts...." );
+		// A document that ended inside an object or array leaves the enclosing levels'
+		// accumulators parked on their contexts, since the close that would have
+		// restored them never came.  Only state->elements -- the innermost -- is
+		// disposed above, so every unclosed level dropped its datalist: one block per
+		// level per failed parse, which is what grew the heap through a run of bad
+		// documents.
+		if( old_context->elements ) _jsox_dispose_message( old_context->elements );
 		DeleteFromSet( JSOX_PARSE_CONTEXT, state->parseContexts, old_context );
 	}
 	if( state->context_stack )

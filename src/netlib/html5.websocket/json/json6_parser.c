@@ -1457,6 +1457,13 @@ void json_parse_dispose_state( struct json_parse_state **ppState ) {
 
 	while( (old_context = (struct json_parse_context *)PopLink( state->context_stack )) ) {
 		//lprintf( "warning unclosed contexts...." );
+		// A document that ended inside an object or array leaves the enclosing levels'
+		// accumulators parked on their contexts, since the close that would have
+		// restored them never came.  Only state->elements -- the innermost -- is
+		// disposed above, so every unclosed level dropped its datalist: one block per
+		// level per failed parse, which is what grew the heap through a run of bad
+		// documents.
+		if( old_context->elements ) _json_dispose_message( old_context->elements );
 		DeleteFromSet( PARSE_CONTEXT, jpsd.parseContexts, old_context );
 	}
 	if( state->context_stack )
