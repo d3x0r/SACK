@@ -152,7 +152,14 @@ namespace sack {
 				if (!(*pList))
 				{
 				retry1:
-					ExpandListEx( pList, 8 DBG_RELAY );
+					// `amount` is how many slots to add, not the new size.  This added a fixed 8
+					// every time, so a list that keeps growing is reallocated and the whole array
+					// copied once every 8 items -- O(n^2) bytes moved to add n.  Cnt is the
+					// capacity (a NULL slot is a free one), so adding Cnt+1 doubles it, which makes
+					// that O(n) amortized.  The first expand has no list to measure and still takes
+					// 8, so a list that never passes 8 items -- most of them -- expands exactly once
+					// and is unchanged.
+					ExpandListEx( pList, (*pList) ? ( (*pList)->Cnt + 1 ) : 8 DBG_RELAY );
 				}
 				else
 				{

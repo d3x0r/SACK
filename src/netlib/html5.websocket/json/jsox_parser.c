@@ -1361,7 +1361,14 @@ static void startComplexName( struct jsox_parse_state *state, struct jsox_output
 	state->complexNameQuote = 0;
 	state->complexNameEscape = FALSE;
 	state->complexNameComment = 0;
-	state->val.string = output->pos;
+	// A tag collected just before the bracket is part of the key, so the text it is
+	// already gathering continues here; a bare bracket starts the text itself.  A tag
+	// that completed on its own -- a quoted one, or one a delimiter ended -- has
+	// written its nul already, and the text runs on through it, so take it back off.
+	if( !state->val.string )
+		state->val.string = output->pos;
+	else if( output->pos > state->val.string && output->pos[-1] == 0 )
+		output->pos--;
 	output->pos += ConvertToUTF8( output->pos, c );
 	state->val.stringLen = output->pos - state->val.string;
 	state->completedString = FALSE;
@@ -1461,9 +1468,19 @@ static LOGICAL atComplexNameStart( struct jsox_parse_state *state ) {
 	    // collected on that reading.  If no ':' follows, the ',' and '}' handlers say
 	    // so: it was a definition with a bracket where a field name belongs.
 	    && state->objectContext != JSOX_OBJECT_CONTEXT_CLASS_VALUE
-	    && state->val.value_type == JSOX_VALUE_UNSET
-	    && !state->val.string
-	    && ( state->word == JSOX_WORD_POS_RESET || state->word == JSOX_WORD_POS_FIELD );
+	    && ( state->val.string
+	       // A tag gathered where a key belongs -- `map{ref[1]:x}`, `map{tag{a:1}:x}`.
+	       // The container is part of the key, so the bracket continues the token
+	       // already being collected and the key's text is the tag and the container
+	       // together.  Without this the bracket opened a value instead:
+	       // `map{tag{a:1}:x}` failed as a duplicate colon and `map{ref[1]:x}` built a
+	       // key that silently dropped the entry.
+	       // A key's own text ends at JSOX_WORD_POS_FIELD in a root object's body
+	       // and at JSOX_WORD_POS_END in a tagged one's.
+	       ? ( ( state->word == JSOX_WORD_POS_FIELD || state->word == JSOX_WORD_POS_END )
+	         && state->val.value_type == JSOX_VALUE_STRING )
+	       : ( state->val.value_type == JSOX_VALUE_UNSET
+	         && ( state->word == JSOX_WORD_POS_RESET || state->word == JSOX_WORD_POS_FIELD ) ) );
 }
 
 
