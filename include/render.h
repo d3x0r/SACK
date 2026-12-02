@@ -1738,7 +1738,7 @@ typedef int check_this_variable;
 // these should not be used - but rather use the interface defined below
 // (the ones not prefixed by ActImage_ - except for ActImage_Init, which
 // may(should) be called before any other function.
-#define REND_PROC_ALIAS(name) ((!USE_RENDER_INTERFACE)&&(!(USE_RENDER_INTERFACE)->_##name))?0:(USE_RENDER_INTERFACE)->_##name
+#define REND_PROC_ALIAS(name) ((!USE_RENDER_INTERFACE)||(!(USE_RENDER_INTERFACE)->_##name))?0:(USE_RENDER_INTERFACE)->_##name
 #define REND_PROC_ALIAS_VOID(name) if(USE_RENDER_INTERFACE)(USE_RENDER_INTERFACE)->_##name
 
 #define SetApplicationTitle       REND_PROC_ALIAS_VOID(SetApplicationTitle)
