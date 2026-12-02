@@ -229,10 +229,10 @@ POINTER *T4( POINTER *pMem )
 
 void DumpStats( void )
          {
-            uint32_t dwFree, dwUsed, dwChunks, dwFreeChunks;
+            size_t dwFree, dwUsed, dwChunks, dwFreeChunks;
             char msg[256];
             GetMemStats(&dwFree, &dwUsed, &dwChunks, &dwFreeChunks);
-            sprintf( msg, "MemStat: Used: %d(%d) Free: %d(%d)"
+            sprintf( msg, "MemStat: Used: %" _size_f "(%" _size_f ") Free: %" _size_f "(%" _size_f ")"
                         , dwUsed, dwChunks - dwFreeChunks
                         , dwFree, dwFreeChunks );
             ODS( msg );

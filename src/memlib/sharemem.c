@@ -774,10 +774,10 @@ static void DumpSection( PCRITICALSECTION pcs )
 //-------------------------------------------------------------------------
 
 #ifdef _DEBUG
-static uint32_t dwBlocks; // last values from getmemstats...
-static uint32_t dwFreeBlocks;
-static uint32_t dwAllocated;
-static uint32_t dwFree;
+static size_t dwBlocks; // last values from getmemstats...
+static size_t dwFreeBlocks;
+static size_t dwAllocated;
+static size_t dwFree;
 #endif
 
 //------------------------------------------------------------------------------------------------------
@@ -3066,12 +3066,12 @@ void  DebugDumpHeapMemEx ( PMEM pHeap, LOGICAL bVerbose )
 
 //------------------------------------------------------------------------------------------------------
 
- void  GetHeapMemStatsEx ( PMEM pHeap, uint32_t *pFree, uint32_t *pUsed, uint32_t *pChunks, uint32_t *pFreeChunks DBG_PASS )
+ void  GetHeapMemStatsEx ( PMEM pHeap, size_t *pFree, size_t *pUsed, size_t *pChunks, size_t *pFreeChunks DBG_PASS )
 {
 #if USE_CUSTOM_ALLOCER
-	int nChunks = 0, nFreeChunks = 0;
+	size_t nChunks = 0, nFreeChunks = 0;
 	//int nSpaces = 0;
-	uintptr_t nFree = 0, nUsed = 0;
+	size_t nFree = 0, nUsed = 0;
 	PCHUNK pc, _pc;
 	PMEM pMem;
 	PSPACE pMemSpace;
@@ -3191,9 +3191,9 @@ void  DebugDumpHeapMemEx ( PMEM pHeap, LOGICAL bVerbose )
 
 	//fprintf( stderr, "Dropped Mem: %d %p\n", nLine, pMem );
 	if( pFree )
-		*pFree = (uint32_t)nFree;
+		*pFree = nFree;
 	if( pUsed )
-		*pUsed = (uint32_t)nUsed;
+		*pUsed = nUsed;
 	if( pChunks )
 		*pChunks = nChunks;
 	if( pFreeChunks )
@@ -3203,7 +3203,7 @@ void  DebugDumpHeapMemEx ( PMEM pHeap, LOGICAL bVerbose )
 
 //------------------------------------------------------------------------------------------------------
 
- void  GetMemStats ( uint32_t *pFree, uint32_t *pUsed, uint32_t *pChunks, uint32_t *pFreeChunks )
+ void  GetMemStats ( size_t *pFree, size_t *pUsed, size_t *pChunks, size_t *pFreeChunks )
 {
 	GetHeapMemStats( g.pMemInstance, pFree, pUsed, pChunks, pFreeChunks );
 }
@@ -3297,7 +3297,7 @@ int  ResetAllocateLoggingEx ( LOGICAL bTrueFalse DBG_PASS )
 
 //------------------------------------------------------------------------------------------------------
 #undef GetHeapMemStats
- void  GetHeapMemStats ( PMEM pHeap, uint32_t *pFree, uint32_t *pUsed, uint32_t *pChunks, uint32_t *pFreeChunks )
+ void  GetHeapMemStats ( PMEM pHeap, size_t *pFree, size_t *pUsed, size_t *pChunks, size_t *pFreeChunks )
 {
 	GetHeapMemStatsEx( pHeap, pFree, pUsed, pChunks, pFreeChunks DBG_SRC );
 }

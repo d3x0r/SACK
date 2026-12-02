@@ -27,11 +27,11 @@ void CPROC AddItem( uintptr_t psvEdit, PSI_CONTROL pc )
 PSI_CONTROL CreateListTester( PSI_CONTROL parent )
 {
 	int n;
-	uint32_t used, free, blocks, freeblocks;
+	size_t used, free, blocks, freeblocks;
    	PSI_CONTROL pf;
 	GetMemStats( &free, &used, &blocks, &freeblocks );
 
-	printf( "Mem Stats: %" _32f " %" _32f " %" _32f " %" _32f "\n"
+	printf( "Mem Stats: %" _size_f " %" _size_f " %" _size_f " %" _size_f "\n"
 			, used, free, blocks, freeblocks );
 
 	for( n = 0; n < 1; n++ )
@@ -86,7 +86,7 @@ PSI_CONTROL CreateListTester( PSI_CONTROL parent )
 //	DestroyFrame( pf );
 
 	GetMemStats( &free, &used, &blocks, &freeblocks );
-	printf( "Mem Stats: %" _32f " %" _32f " %" _32f " %" _32f "\n", used, free, blocks, freeblocks );
+	printf( "Mem Stats: %" _size_f " %" _size_f " %" _size_f " %" _size_f "\n", used, free, blocks, freeblocks );
 	if( used )
 	{
 		DebugDumpMemFile( "memory.dump" );

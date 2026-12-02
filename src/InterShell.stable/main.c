@@ -4018,15 +4018,15 @@ void CPROC Exit( uintptr_t psv, PKEY_BUTTON key )
 
 void CPROC CheckMemStats( uintptr_t psv )
 {
-	static uint32_t _a, _b, _c, _d;
-	uint32_t a, b,c, d;
+	static size_t _a, _b, _c, _d;
+	size_t a, b,c, d;
 #define f(a) ((_##a)==(a))
 #define h(a) ((_##a)=(a))
 	GetMemStats( &a, &b, &c, &d );
 	if( f(a)||f(b)||f(c)||f(d))
 	{
 		h(a),h(b),h(c),h(d);
-		lprintf( "---***--- MemStats  free: %" _32f " used: %" _32f " used chunks: %" _32f " free chunks: %" _32f, a, b, c-d, d );
+		lprintf( "---***--- MemStats  free: %" _size_f " used: %" _size_f " used chunks: %" _size_f " free chunks: %" _size_f, a, b, c-d, d );
 		if( _c != c )
 		{
 			_c = c;

@@ -638,9 +638,9 @@ int main( void )
    //SetAllocateLogging( TRUE );
 	LoadAllFonts();
 	{
-		uint32_t a, b, c, d;
+		size_t a, b, c, d;
 		GetMemStats( &a, &b, &c, &d );
-		Log4( "Mem stats: Free: %ld Used: %ld Chunks: %ld FreeChunks: %ld", a, b, c, d );
+		Log4( "Mem stats: Free: %" _size_f " Used: %" _size_f " Chunks: %" _size_f " FreeChunks: %" _size_f, a, b, c, d );
 	}
 	{
 		extern void PickFont( int32_t x, int32_t y );

@@ -131,7 +131,7 @@ int CPROC MEMDUMP( PSENTIENT ps, PTEXT parameters )
 //--------------------------------------
 int CPROC MEMORY( PSENTIENT ps, PTEXT parameters )
 {
-	uint32_t nFree, nUsed, nChunks, nFreeChunks;
+	size_t nFree, nUsed, nChunks, nFreeChunks;
 	PVARTEXT vt;
 	PTEXT temp, next;
 	next = GetParam( ps, &parameters );
@@ -173,7 +173,7 @@ int CPROC MEMORY( PSENTIENT ps, PTEXT parameters )
 	GetMemStats( &nFree, &nUsed, &nChunks, &nFreeChunks );
 
 	vt = VarTextCreate( );
-	vtprintf( vt, "Memory : Free %ld(%ld), Used %ld(%ld)  (optional paramters \'log\',\'debug\' followed by off to disable.", nFree, nFreeChunks,
+	vtprintf( vt, "Memory : Free %" _size_f "(%" _size_f "), Used %" _size_f "(%" _size_f ")  (optional paramters \'log\',\'debug\' followed by off to disable.", nFree, nFreeChunks,
 							    nUsed, nChunks - nFreeChunks );
 	EnqueLink( &ps->Command->Output, VarTextGet( vt ) );
 	VarTextDestroy( &vt );

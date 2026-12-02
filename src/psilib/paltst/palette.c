@@ -17,10 +17,10 @@ void newColor( uintptr_t psv, CDATA color, LOGICAL confirm ) {
 	}
 
  	{
-		int32_t free=0,used=0,chunks=0,freechunks=0;
+		size_t free=0,used=0,chunks=0,freechunks=0;
 		WakeableSleep( 100 ) ;// wait a moment for the dialog to  really go away.
 		GetMemStats( &free, &used, &chunks, &freechunks );
-		printf( "Debug: used:%" _32f " free:%" _32f " chunks:%" _32f " freechunks:%" _32f "\n"
+		printf( "Debug: used:%" _size_f " free:%" _size_f " chunks:%" _size_f " freechunks:%" _size_f "\n"
 				, used,free,chunks,freechunks );
 		DebugDumpMem();
 	}

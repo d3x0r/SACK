@@ -24,7 +24,7 @@ int main( void )
 {
 	PCOMMON pf;
 	int i;
-        uint32_t used, free, blocks, freeblocks;
+        size_t used, free, blocks, freeblocks;
         SetSystemLog( SYSLOG_FILE, stdout );
 	//SetBlotMethod( BLOT_MMX );
 //#ifdef __STATIC__
@@ -32,7 +32,7 @@ int main( void )
 	SetControlInterface( GetDisplayInterface() );
 //#endif
 	GetMemStats( &free, &used, &blocks, &freeblocks );
-	printf( "Mem Stats: %d %d %d %d\n", used, free, blocks, freeblocks );
+	printf( "Mem Stats: %" _size_f " %" _size_f " %" _size_f " %" _size_f "\n", used, free, blocks, freeblocks );
 	pf = CreateFrame( "ListBox Test", 0, 0, 256, 256, 0, NULL );
 
 	pcList = MakeListBox( pf, 0, 5, 5, 140, 150, LST_FIRST );
@@ -60,7 +60,7 @@ int main( void )
 	DestroyFrame( &pf );
 
 	GetMemStats( &free, &used, &blocks, &freeblocks );
-	printf( "Mem Stats: %d %d %d %d\n", used, free, blocks, freeblocks );
+	printf( "Mem Stats: %" _size_f " %" _size_f " %" _size_f " %" _size_f "\n", used, free, blocks, freeblocks );
 	if( used )
 	{
 		DebugDumpMemFile( "memory.dump" );

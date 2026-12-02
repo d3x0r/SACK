@@ -85,12 +85,12 @@ void CPROC ParseINI( uintptr_t psv, char *name, int flags )
 int main( void )
 {
 	void *info = NULL;
-	uint32_t free, used, chuncks, freechunks;
+	size_t free, used, chuncks, freechunks;
    SetSystemLog( SYSLOG_FILE, stdout );
 	printf( "Lets see... ini files..." );
 	while( ScanFiles( ".", "*.ini", &info, ParseINI, 0, 0 ) );
 	GetMemStats( &free, &used, &chuncks, &freechunks );
-	printf( "Memory result : free:%ld used:%ld chuncks:%ld freechunks:%ld\n"
+	printf( "Memory result : free:%" _size_f " used:%" _size_f " chuncks:%" _size_f " freechunks:%" _size_f "\n"
 			, free, used, chuncks, freechunks );
 	DumpRegisteredNames();
 	SaveTree();

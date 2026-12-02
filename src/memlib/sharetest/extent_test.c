@@ -15,9 +15,9 @@ int main( int argc, char **argv )
 		p[n] = Allocate( 4097 );
 	}
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 	for( n = 0; n < 640; n++ )
 	{
@@ -25,9 +25,9 @@ int main( int argc, char **argv )
 		Release( p[n] );
 	}
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 
 	for( n = 0; n < 64; n++ )
@@ -36,16 +36,16 @@ int main( int argc, char **argv )
 		p[n] = Allocate( n * 3737 );
 	}
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 	for( n = 0; n < 64; n++ )
 		Release( p[n] );
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 	for( n = 0; n < 64; n++ )
 	{
@@ -53,16 +53,16 @@ int main( int argc, char **argv )
 		p[n] = Allocate( n * 3737 );
 	}
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 	for( n = 0; n < 64; n++ )
 		Release( p[n] );
 	{
-		uint32_t free, alloc, block, freeblock;
+		size_t free, alloc, block, freeblock;
 		GetMemStats( &free, &alloc, &block, &freeblock );
-		printf( "Stats: %d free %d allocated %d blocks and %d freeblocks\n", free, alloc, block, freeblock );
+		printf( "Stats: %" _size_f " free %" _size_f " allocated %" _size_f " blocks and %" _size_f " freeblocks\n", free, alloc, block, freeblock );
 	}
 
 }
