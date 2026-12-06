@@ -2785,8 +2785,6 @@ static PROCEDURE RealCreateCommonExx( PSI_CONTROL *pResult
 	pc->BeginEdit      = GetRegisteredProcedureExx(root,(CTEXTSTR)NULL,void,"begin_frame_edit",(PSI_CONTROL));
 	pc->EndEdit        = GetRegisteredProcedureExx(root,(CTEXTSTR)NULL,void,"end_frame_edit",(PSI_CONTROL));
 	pc->DrawCaption    = GetRegisteredProcedureExx(root,(CTEXTSTR)NULL,void,"draw_caption",(PSI_CONTROL,Image));
-	if( pc->DrawCaption )
-		pc->pCaptionImage = MakeSubImage( pc->Window, 0, 0, 0, 0 ); // this will get resized later
 
 	// creates
 	pc->flags.bInitial = 1;
@@ -2798,6 +2796,17 @@ static PROCEDURE RealCreateCommonExx( PSI_CONTROL *pResult
 		SetCommonFont( pc, g.default_font );
 	}
 	pc->flags.bSetBorderType = 0;
+	{
+		int left, top, right,bottom;
+		uint32_t border = pc->BorderType;
+		uint32_t width  = pc->rect.width;
+		left = FrameBorderXOfs(pc, border);
+		top = FrameBorderYOfs(pc, border, GetText(pc->caption.text));
+		right = FrameBorderX(pc, border);
+		bottom = FrameBorderY(pc, border, GetText(pc->caption.text));
+		pc->nCaptionHeight = CaptionHeight( pc, pc?GetText(pc->caption.text):NULL ) - 1;
+		pc->pCaptionImage  = MakeSubImage( pc->Window, left, FrameCaptionYOfs( pc, border ), ( width - right ), pc->nCaptionHeight ); // this will get resized later
+	}
 
 	if( pContainer )
 	{
@@ -3978,6 +3987,11 @@ PSI_PROC( void, SetControlText )( PSI_CONTROL pc, CTEXTSTR text )
 	}
 	else
 		pc->caption.text = NULL;
+	if( !pc->parent ) {
+		pc->nCaptionHeight = CaptionHeight( pc, pc?GetText(pc->caption.text):NULL ) - 1;
+		{
+		}
+	}
 	if( pc->CaptionChanged )
 	{
 		//lprintf( "invoke caption changed... " );

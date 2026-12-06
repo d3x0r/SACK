@@ -771,8 +771,8 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 #endif
 	uint32_t width, height;
 	uint32_t upd_w, upd_h;
-	uint32_t xofs = ( ( FrameBorderXOfs(pc, pc->BorderType) ) );
-	uint32_t yofs = ( ( FrameCaptionYOfs(pc, pc->BorderType ) ) );
+	uint32_t xofs = 0;//( ( FrameBorderXOfs(pc, pc->BorderType) ) );
+	uint32_t yofs = 0;//( ( FrameCaptionYOfs(pc, pc->BorderType ) ) );
 	{
 		int h, w;
 		uint32_t button_left;
@@ -788,7 +788,8 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 		xlprintf(LOG_NOISE+1)( "Rendering a caption %d high", h );
 #endif
 #define TEXT_INSET 5
-		GetImageSize( pc->Window, &width, &height );
+		GetImageSize( pc->pCaptionImage, &width, &height );
+lprintf( "pcpation size is still only %d x %d", width, height );
 		//w = width - (xofs + 2);
 		w = width - 2*(xofs+1);
 		upd_w = w;
@@ -825,13 +826,13 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 						{
 							outw = out->width;						
 						}
-						BlotScaledImageSizedEx( pc->Window, out, xofs, yofs, routw, routh, outx, outy, outw, outh, ALPHA_TRANSPARENT, BLOT_COPY );
+						BlotScaledImageSizedEx( pc->pCaptionImage, out, xofs, yofs, routw, routh, outx, outy, outw, outh, ALPHA_TRANSPARENT, BLOT_COPY );
 					}
 				}
 				else
 				{
 					//lprintf( "Draw focused caption on pcWindow" );
-					BlatColor( pc->Window
+					BlatColor( pc->pCaptionImage
 								, xofs+1, yofs+1
 								, w
 								, h
@@ -839,18 +840,18 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				}
 				if( pc->caption.image )
 				{
-					BlotImageAlpha( pc->Window, pc->caption.image, xofs + pc->caption.pad, yofs + pc->caption.pad, ALPHA_TRANSPARENT );
+					BlotImageAlpha( pc->pCaptionImage, pc->caption.image, xofs + pc->caption.pad, yofs + pc->caption.pad, ALPHA_TRANSPARENT );
 				}
 				else
 				{
-					PutStringFont( pc->Window
+					PutStringFont( pc->pCaptionImage
 									 , TEXT_INSET + xofs+2, (TEXT_INSET-2)+yofs+2 // Bad choice - but... works for now...
 									 , 0
 									 , basecolor(pc)[SHADOW], 0
 									 , GetText( pc->caption.text )
 									 , GetCommonFont(pc)
 									 );
-					PutStringFont( pc->Window
+					PutStringFont( pc->pCaptionImage
 									 , TEXT_INSET + xofs+3, (TEXT_INSET-2)+yofs+3 // Bad choice - but... works for now...
 									 , 0
 									 , basecolor(pc)[HIGHLIGHT], 0
@@ -867,16 +868,16 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				if( !out ) // out is set when drawing a image...
 				{
 					w = width - (yofs+1);
-					do_hline( pc->Window
+					do_hline( pc->pCaptionImage
 							  , yofs, xofs, w
 							  , basecolor(pc)[SHADE] );
-					do_vline( pc->Window
+					do_vline( pc->pCaptionImage
 							  , xofs, yofs, yofs+h
 							  , basecolor(pc)[SHADE] );
-					do_hline( pc->Window
+					do_hline( pc->pCaptionImage
 							  , yofs+h, xofs, w
 							  , basecolor(pc)[HIGHLIGHT] );
-					do_vline( pc->Window
+					do_vline( pc->pCaptionImage
 							  , w, yofs, yofs+h
 							  , basecolor(pc)[HIGHLIGHT] );
 				}
@@ -909,35 +910,35 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 						{
 							outw = out->width;
 						}
-						BlotScaledImageSizedEx( pc->Window, out, xofs, yofs, routw, routh, outx, outy, outw, outh, ALPHA_TRANSPARENT, BLOT_COPY );
+						BlotScaledImageSizedEx( pc->pCaptionImage, out, xofs, yofs, routw, routh, outx, outy, outw, outh, ALPHA_TRANSPARENT, BLOT_COPY );
 					}
 				}
 
 				if( pc->caption.image )
 				{
-					BlotImageAlpha( pc->Window, pc->caption.image, xofs + pc->caption.pad, yofs + pc->caption.pad, ALPHA_TRANSPARENT );
+					BlotImageAlpha( pc->pCaptionImage, pc->caption.image, xofs + pc->caption.pad, yofs + pc->caption.pad, ALPHA_TRANSPARENT );
 				}
 				else
 				{
-					BlatColor( pc->Window
+					BlatColor( pc->pCaptionImage
 								, xofs+1, yofs+1
 								, width - 2*(xofs+1)
 								, h
 								, basecolor(pc)[INACTIVECAPTION] );
-					PutStringFont( pc->Window
+					PutStringFont( pc->pCaptionImage
 										, TEXT_INSET + xofs+1, (TEXT_INSET-2)+yofs+1, 0 // Bad choice - but... works for now...
 										, basecolor(pc)[SHADOW], 0
 										, GetText( pc->caption.text )
 										, GetCommonFont(pc)
 										);
-					PutStringFont( pc->Window
+					PutStringFont( pc->pCaptionImage
 										, TEXT_INSET + xofs+2, (TEXT_INSET-2)+yofs+2, 0 // Bad choice - but... works for now...
 										, basecolor(pc)[HIGHLIGHT], 0
 										, GetText( pc->caption.text )
 										, GetCommonFont(pc)
 										);
 				}
-				//      PutString( pc->Window
+				//      PutString( pc->pCaptionImage
 				//                  , TEXT_INSET + xofs+1, (TEXT_INSET-2)+xofs+1 // Bad choice - but... works for now...
 				//                  , basecolor(pc)[INACTIVECAPTIONTEXTCOLOR], 0
 				//                  , GetText( pc->caption.text ) );
@@ -945,16 +946,16 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				if( !out )
 				{
 					w = width - (yofs+1);
-					do_hline( pc->Window
+					do_hline( pc->pCaptionImage
 							  , yofs, xofs, w
 							  , basecolor(pc)[HIGHLIGHT] );
-					do_vline( pc->Window
+					do_vline( pc->pCaptionImage
 							  , xofs, yofs, yofs+h
 							  , basecolor(pc)[HIGHLIGHT] );
-					do_hline( pc->Window
+					do_hline( pc->pCaptionImage
 							  , yofs+h, xofs, w
 							  , basecolor(pc)[SHADE] );
-					do_vline( pc->Window
+					do_vline( pc->pCaptionImage
 							  , w, yofs, yofs+h
 							  , basecolor(pc)[SHADE] );
 				}
@@ -973,7 +974,7 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				if( button->is_pressed )
 				{
 					if( button->pressed )
-						BlotScaledImageSizedToAlpha( pc->Window, button->pressed
+						BlotScaledImageSizedToAlpha( pc->pCaptionImage, button->pressed
 								, button_left+ button->extra_pad
 								, yofs + 1+ button->extra_pad + pc->caption_button_y_ofs
 								, (h) - 2 - ( 2*button->extra_pad)
@@ -982,7 +983,7 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				else
 				{
 					if( button->normal )
-						BlotScaledImageSizedToAlpha( pc->Window, button->normal
+						BlotScaledImageSizedToAlpha( pc->pCaptionImage, button->normal
 								, button_left + button->extra_pad
 								, yofs + 1 + button->extra_pad + pc->caption_button_y_ofs
 								, (h) - 2 - ( 2*button->extra_pad)
@@ -990,7 +991,7 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 				}
 				if( button->flags.rollover && button->highlight )
 				{
-					BlotScaledImageSizedToAlpha( pc->Window, button->highlight
+					BlotScaledImageSizedToAlpha( pc->pCaptionImage, button->highlight
 								, button_left + button->extra_pad
 								, yofs + 1 + button->extra_pad + pc->caption_button_y_ofs
 								, (h) - 2 - ( 2*button->extra_pad)
@@ -1078,7 +1079,6 @@ static void CPROC DrawCustomBorder( PSI_CONTROL pc )
 void CPROC SetDrawBorder( PSI_CONTROL pc )
 {
 	// psv unused...
-	UpdateSurface( pc );
 	switch( pc->BorderType & BORDER_TYPE )
 	{
 	case BORDER_USER_PROC:
@@ -1151,6 +1151,7 @@ void CPROC SetDrawBorder( PSI_CONTROL pc )
 	//{
 	//   lprintf( "Draw frame caption...." );
 	//}
+	UpdateSurface( pc );
 	if( pc->flags.bInitial )
 	{
 #ifdef DEBUG_BORDER_FLAGS
@@ -1218,7 +1219,7 @@ void UpdateSurface( PSI_CONTROL pc )
 		top = FrameBorderYOfs(pc, border, GetText(pc->caption.text));
 		right = FrameBorderX(pc, border);
 		bottom = FrameBorderY(pc, border, GetText(pc->caption.text));
-		if( pc->DrawCaption )
+		if( pc->pCaptionImage )
 		{
 			MoveImage( pc->pCaptionImage, left, FrameCaptionYOfs( pc, border ) );
 			ResizeImage( pc->pCaptionImage, ( width - right ), pc->nCaptionHeight );

@@ -142,7 +142,7 @@ static int CPROC FrameRedraw( uintptr_t psvFrame, PRENDERER psvSelf )
 	GetCurrentDisplaySurface(pf);
 	if( !pc->flags.bDirty && IsDisplayRedrawForced( pf->pActImg ) )
 		pc->flags.bDirty = 1;
-	if( g.flags.always_draw || pc->flags.bDirty || pc->flags.bResizedDirty )
+	if( g.flags.always_draw || ( pc->flags.bDirty || pc->flags.bDirtyBorder ) || pc->flags.bResizedDirty )
 	{
 		pc->flags.bDirty = 1;
 #ifdef DEBUG_UPDAATE_DRAW
@@ -387,17 +387,17 @@ static void CPROC FrameFocusProc( uintptr_t psvFrame, PRENDERER loss )
 			lprintf( "Update portion %d,%d to %d,%d", 0, 0, pc->rect.width, pc->surface_rect.y );
 			lprintf( "Updating just the caption portion to the display" );
 #endif
-#ifdef DEBUG_UPDAATE_DRAW
+//#ifdef DEBUG_UPDAATE_DRAW
 			if( g.flags.bLogDebugUpdate )
 				lprintf( "updating display portion %d,%d"
 						 , pc->rect.width
 						 , pc->surface_rect.y );
-#endif
+//#endif
 			// get update region for next smudge...
 			// and draw the caption border... 
 			DrawFrameCaption( pc DBG_SRC );
 			//if( pc->DrawFrameCaption)
-			//pc->flags.bDirtyBorder = 1; // the border will always always change on focus...
+			pc->flags.bDirtyBorder = 1; // the border will always always change on focus...
 			//SmudgeCommon( pc );
 		}
 		// and draw here...
