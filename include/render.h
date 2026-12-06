@@ -1739,7 +1739,7 @@ typedef int check_this_variable;
 // (the ones not prefixed by ActImage_ - except for ActImage_Init, which
 // may(should) be called before any other function.
 #define REND_PROC_ALIAS(name) ((!USE_RENDER_INTERFACE)||(!(USE_RENDER_INTERFACE)->_##name))?0:(USE_RENDER_INTERFACE)->_##name
-#define REND_PROC_ALIAS_VOID(name) if(USE_RENDER_INTERFACE)(USE_RENDER_INTERFACE)->_##name
+#define REND_PROC_ALIAS_VOID(name) if((USE_RENDER_INTERFACE)&&((USE_RENDER_INTERFACE)->_##name))(USE_RENDER_INTERFACE)->_##name
 
 #define SetApplicationTitle       REND_PROC_ALIAS_VOID(SetApplicationTitle)
 #define SetRendererTitle       REND_PROC_ALIAS_VOID(SetRendererTitle)
@@ -1846,7 +1846,7 @@ typedef int check_this_variable;
 
 #define BeginMoveDisplay(r)   ((USE_RENDER_INTERFACE)?((USE_RENDER_INTERFACE)->_BeginMoveDisplay)?((USE_RENDER_INTERFACE)->_BeginMoveDisplay(r),1):0:0)
 #define BeginSizeDisplay(r,m)   ((USE_RENDER_INTERFACE)?((USE_RENDER_INTERFACE)->_BeginSizeDisplay)?((USE_RENDER_INTERFACE)->_BeginSizeDisplay(r,m),1):0:0)
-#define WillUpdatePortions(r,v) ((USE_RENDER_INTERFACE)?((USE_RENDER_INTERFACE)->_WillUpdatePortions)?((USE_RENDER_INTERFACE)->_WillUpdatePortions(r,v),1):0:0)
+#define WillUpdatePortions(r,v)  REND_PROC_ALIAS_VOID(WillUpdatePortions)
 
 
 #endif
