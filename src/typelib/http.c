@@ -433,6 +433,20 @@ void ProcessURL_CGI( struct HttpState *pHttpState, PLIST *cgi_fields,PTEXT *ppar
 			next = NEXTLINE( next );
 		SegBreak( next );
 		PTEXT value = ( next = NEXTLINE( next ) );
+		// "name=" with another parameter behind it has no value segment, so
+		// this lands on the '&' that ends the pair -- and the SegBreak below
+		// then cuts the chain BEFORE that segment rather than after it, so
+		// nothing ever cuts its tail.  BuildLine() walks forward from the
+		// segment it is given and LineRelease() frees the whole chain, so
+		// "?uid=&pin=&once=1" gave uid the value "&pin=&once=1" and then
+		// freed every segment behind it; the loop walked freed memory from
+		// there on and the service died on "Block is already Free!".
+		// An absent value is NULL, as it already is for a "name=" at the very
+		// end of the string.  '=' is tested too for the same reason, though
+		// only '&' can stand here.
+		if( value && GetTextSize( value ) == 1
+		 && ( GetText( value )[0] == '&' || GetText( value )[0] == '=' ) )
+			value = NULL;
 		while( next && GetText( next )[0] != '&' )
 			next = NEXTLINE( next );
 
