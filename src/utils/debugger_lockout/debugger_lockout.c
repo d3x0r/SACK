@@ -333,7 +333,7 @@ static PaddTimerExx CheckDebugger( void )
 	}
 	{
 		// check if debuggers are attached
-		static int (APIENTRY *_NtQueryInformationProcess)();
+		static int (APIENTRY *_NtQueryInformationProcess)(int,int,int*,int,int*);
 		int status;
 		int retVal;
 		int debugFlag;
@@ -342,7 +342,7 @@ static PaddTimerExx CheckDebugger( void )
 			_DecryptRawData( sNtQueryInformationProcess + 1, sNtQueryInformationProcess[0], &output, &outsize );
 			_DecryptRawData( sNTDll + 1, sNTDll[0], &output3, &outsize3 );
 			
-			_NtQueryInformationProcess = (int(APIENTRY*)())LoadFunction( (CTEXTSTR)output3, (CTEXTSTR)output );
+			_NtQueryInformationProcess = (int(APIENTRY*)(int,int,int*,int,int*))LoadFunction( (CTEXTSTR)output3, (CTEXTSTR)output );
 		}
 		if( _NtQueryInformationProcess )
 		{
