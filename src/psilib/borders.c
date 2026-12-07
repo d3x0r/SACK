@@ -789,8 +789,6 @@ void DrawFrameCaption( PSI_CONTROL pc DBG_PASS )
 #endif
 #define TEXT_INSET 5
 		GetImageSize( pc->pCaptionImage, &width, &height );
-lprintf( "pcpation size is still only %d x %d", width, height );
-		//w = width - (xofs + 2);
 		w = width - 2*(xofs+1);
 		upd_w = w;
 		if( pc->DrawCaption )
