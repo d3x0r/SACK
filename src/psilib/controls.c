@@ -386,9 +386,9 @@ void GetMyInterface( void )
 	if( !g.MyDisplayInterface )
 	{
 		g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface_v4("psi.render", TRUE, FALSE DBG_SRC);
-		if (!g.MyImageInterface)
+		if (!g.MyDisplayInterface )
 			g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface_v4( "render", TRUE, FALSE DBG_SRC );
-		if( !g.MyImageInterface )
+		if( !g.MyDisplayInterface )
 			g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface( "video" );
 		if( !g.MyDisplayInterface )
 		{

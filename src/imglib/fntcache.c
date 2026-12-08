@@ -409,7 +409,9 @@ int IMGVER(OpenFontFile)( CTEXTSTR name, POINTER *font_memory, size_t *font_memo
 	size_t temp_filename_len = 0;
 	uintptr_t size = 0;
 	size_t _font_memory_size;
-	//LOGICAL logged_error;
+#ifdef DEBUG_OPENFONTFILE
+	LOGICAL logged_error;
+#endif
 	TEXTSTR name_ = ExpandPath( name );
 	//lprintf( "Path converted from %s to %s", name, name_ );
 	if( !font_memory )
@@ -450,7 +452,7 @@ int IMGVER(OpenFontFile)( CTEXTSTR name, POINTER *font_memory, size_t *font_memo
 			OpenSpace( NULL, name_, &size );
 #endif
 #ifdef DEBUG_OPENFONTFILE
-		lprintf( "open space result is %p %d", (*font_memory), size );
+		lprintf( "open space result is %s %p %d", name_, (*font_memory), size );
 #endif
 		if( !(*font_memory) )
 		{
@@ -510,12 +512,18 @@ int IMGVER(OpenFontFile)( CTEXTSTR name, POINTER *font_memory, size_t *font_memo
 			}
 			for( s = 0; s < pfe->nStyles; s++ )
 			{
-				PSIZE_FILE file;
+				PSIZE_FILE file, _file = NULL;
 				uint32_t f;
 				pfs = pfe->styles + s;
 				for( f = 0; f < pfs->nFiles; f++ )
 				{
 					file = (pfs->files) + f;
+					// Skip a repeat of the entry just checked. File names are
+					// shared dictionary entries, so the same name in another
+					// directory has the same file->file; only the path tells
+					// them apart.
+					if( _file && file->file == _file->file && file->path == _file->path )
+						continue;
 #ifdef DEBUG_OPENFONTFILE
 					lprintf( "file is %s %s vs %s", pfs->name, file->file, base_name );
 #endif
@@ -524,7 +532,14 @@ int IMGVER(OpenFontFile)( CTEXTSTR name, POINTER *font_memory, size_t *font_memo
 						//lprintf( "Found font file matchint %s", file->file );
 						temp_filename_len = (StrLen( (TEXTCHAR*)file->path ) + StrLen( (TEXTCHAR*)file->file ) + 2);
 						temp_filename = NewArray( TEXTCHAR, temp_filename_len );
-						tnprintf( temp_filename, temp_filename_len, "%s/%s", (TEXTCHAR*)file->path, (TEXTCHAR*)file->file );
+						tnprintf( temp_filename, temp_filename_len, "%s\\%s", (TEXTCHAR*)file->path, (TEXTCHAR*)file->file );
+						if (!sack_exists(temp_filename))
+						{
+							Deallocate(TEXTSTR, temp_filename);
+							temp_filename = NULL;
+							_file = file;
+							continue;
+						}
 #ifdef DEBUG_OPENFONTFILE
 						lprintf( "full path is %s", temp_filename );
 #endif
@@ -536,13 +551,21 @@ int IMGVER(OpenFontFile)( CTEXTSTR name, POINTER *font_memory, size_t *font_memo
 						{
 							temp_filename_len = (StrLen( (TEXTCHAR*)file->path ) + StrLen( (TEXTCHAR*)file->file ) + 2);
 							temp_filename = NewArray( TEXTCHAR, temp_filename_len );
-							tnprintf( temp_filename, temp_filename_len, "%s/%s", (TEXTCHAR*)file->path, (TEXTCHAR*)file->file );
+							tnprintf( temp_filename, temp_filename_len, "%s\\%s", (TEXTCHAR*)file->path, (TEXTCHAR*)file->file );
+							if (!sack_exists(temp_filename))
+							{
+								Deallocate(TEXTSTR, temp_filename);
+								temp_filename = NULL;
+								_file = file;
+								continue;
+							}
 #ifdef DEBUG_OPENFONTFILE
 							lprintf( "full path is %s", temp_filename );
 #endif
 							break;
 						}
 					}
+					_file = file;
 				}
 				if( f < pfs->nFiles )
 					break;
@@ -1781,6 +1804,7 @@ void IMGVER(LoadAllFonts)( void )
 		Defragment( (POINTER*)&fg.pFontCache );
 		//DebugDumpMemFile( "cache.loaded" );
 	}
+	lprintf("Font cache loaded...");
 }
 
 void IMGVER(UnloadAllFonts)( void )
