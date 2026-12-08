@@ -1775,6 +1775,10 @@ try_another_default:
 						//lprintf( "memopen %s", renderer->file );
 						error = OpenFontFile( renderer->file, &renderer->font_memory, &renderer->font_memory_size, &renderer->face, face_idx, TRUE );
 					}
+					// A failed open leaves face NULL: skip the style fixups and
+					// let the !face || error check below clean up. (Picking a
+					// Bold style the file couldn't open wrote through NULL here.)
+					if( !error && renderer->face ) {
 					if( IsColorEmojiFont( renderer->face ) )
 						renderer->flags |= FONT_FLAG_COLOR;
 #if rotation_was_italic
@@ -1807,6 +1811,7 @@ try_another_default:
 					//$	((FT_FaceRec*)renderer->face)->style_flags |= FT_STYLE_FLAG_ITALIC;
 					if( renderer->flags & FONT_FLAG_BOLD )
 						((FT_FaceRec*)renderer->face)->style_flags |= FT_STYLE_FLAG_BOLD;
+					}
 
 				}
 				else

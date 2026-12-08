@@ -1773,6 +1773,21 @@ PSI_PROC( SFTFont, PickScaledFontWithUpdate )( int32_t x, int32_t y
 														, PSI_CONTROL pAbove
 														, void (CPROC *UpdateFont)( uintptr_t psv, SFTFont font )
 														, uintptr_t psvUpdate );
+/* PickScaledFontWithUpdate plus DoneFont. The dialog returns at once (it
+   does not wait). UpdateFont (may be NULL) gets live previews -- fonts valid
+   only until the next preview -- for updating whatever the font is being
+   picked for; DoneFont gets the outcome exactly once: the chosen font on OK,
+   NULL on Cancel.                                                           */
+PSI_PROC( SFTFont, PickScaledFontWithDone )( int32_t x, int32_t y
+														, PFRACTION width_scale
+														, PFRACTION height_scale
+														, size_t *pFontDataSize
+														, POINTER *pFontData
+														, PSI_CONTROL pAbove
+														, void (CPROC *UpdateFont)( uintptr_t psv, SFTFont font )
+														, uintptr_t psvUpdate
+														, void (CPROC *DoneFont)( uintptr_t psv, SFTFont font )
+														, uintptr_t psvDone );
 
 /* <combine sack::PSI::font::PickScaledFontWithUpdate@int32_t@int32_t@PFRACTION@PFRACTION@uint32_t*@POINTER *@PSI_CONTROL@void __cdecl *UpdateFont uintptr_t psv\, SFTFont font@uintptr_t>
    

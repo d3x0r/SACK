@@ -63,8 +63,10 @@ typedef struct font_dialog_tag
 	int32_t nWidth, nSliderWidth;
 	int32_t nHeight, nSliderHeight;
 	PFRACTION width_scale, height_scale;
-	void (*Update)(uintptr_t,SFTFont);
+	void (*Update)(uintptr_t,SFTFont);   // live preview: sample repaints, Apply (font is temporary)
 	uintptr_t psvUpdate;
+	void (*Done)(uintptr_t,SFTFont);     // once: OK (the font) or Cancel (NULL)
+	uintptr_t psvDone;
 
 } FONT_DIALOG, *PFONT_DIALOG;
 
@@ -126,7 +128,7 @@ static int CPROC UpdateSample( PSI_CONTROL pc )
 	PFONT_DIALOG pfd = (PFONT_DIALOG)GetFrameUserData( GetFrame( pc ) );
 	if( pfd->pFont )
 	{
-		if( pfd->Update )
+		if( pfd->Update )   // live preview; the final result goes to Done
 			pfd->Update( pfd->psvUpdate, pfd->pFont );
 		ClearImageTo( surface, Color( 92, 91, 42 ) );
 		PutStringFont( surface
@@ -668,9 +670,9 @@ static void handleStatus( uintptr_t psv, PSI_CONTROL pc, int done, int okay ) {
 					+ ( l3 = StrLen( fdData.pSizeFile->path ) )
 					+ ( l4 = StrLen( fdData.pSizeFile->file ) )
 					+ 4;
-				TEXTCHAR buf[128];
+				TEXTCHAR buf[512];   // was [128] with snprintf told 256: a long font path overflowed the stack
 				PFONTDATA pResult;// = (PFONTDATA)Allocate( resultsize );
-				snprintf( buf, 256, "pick,%d,%d,%d,%d,%d,%d,%s/%s"
+				snprintf( buf, sizeof( buf ), "pick,%d,%d,%d,%d,%d,%d,%s/%s"
 					, (int)( fdData.nFontEntry )
 					, (int)( fdData.nFontStyle )
 					, (int)( fdData.nSizeFile )
@@ -757,8 +759,11 @@ static void handleStatus( uintptr_t psv, PSI_CONTROL pc, int done, int okay ) {
 	}
 
 	DestroyFrame( &fdData.pFrame );
-	UnloadAllFonts();
-	if( fdData.Update )
+	// No UnloadAllFonts() here: it is a shutdown cleanup, and the renderers it
+	// frees may still back fonts in use (including the one just picked).
+	if( fdData.Done )
+		fdData.Done( fdData.psvDone, fdData.pFont );
+	else if( fdData.Update )   // callers without Done: the old behaviour
 		fdData.Update( fdData.psvUpdate, fdData.pFont );
 	Release( fdData_ );
 	#undef fdData
@@ -775,6 +780,22 @@ SFTFont PickScaledFontWithUpdate( int32_t x, int32_t y
 														, PSI_CONTROL pAbove
 														, void (CPROC *UpdateFont)( uintptr_t psv, SFTFont font )
 														, uintptr_t psvUpdate
+						)
+{
+	return PickScaledFontWithDone( x, y, width_scale, height_scale, pFontDataSize, pFontData, pAbove
+	                             , UpdateFont, psvUpdate, NULL, 0 );
+}
+
+SFTFont PickScaledFontWithDone( int32_t x, int32_t y
+														, PFRACTION width_scale
+														, PFRACTION height_scale
+														, size_t *pFontDataSize
+														, POINTER *pFontData
+														, PSI_CONTROL pAbove
+														, void (CPROC *UpdateFont)( uintptr_t psv, SFTFont font )
+														, uintptr_t psvUpdate
+														, void (CPROC *DoneFont)( uintptr_t psv, SFTFont font )
+														, uintptr_t psvDone
 						)
 {
 	PSI_CONTROL pc;
@@ -796,6 +817,8 @@ SFTFont PickScaledFontWithUpdate( int32_t x, int32_t y
 	fdData.result_pFontDataSize = pFontDataSize;
 	fdData.Update = UpdateFont;
 	fdData.psvUpdate = psvUpdate;
+	fdData.Done = DoneFont;
+	fdData.psvDone = psvDone;
 	if( pFontData
 		&& (*pFontData )
 		&& pFontDataSize
