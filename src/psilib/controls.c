@@ -359,7 +359,9 @@ void GetMyInterface( void )
 {
 	if( !g.MyImageInterface )
 	{
-		g.MyImageInterface = (PIMAGE_INTERFACE)GetInterface_v4( "image", TRUE, FALSE DBG_SRC );
+		g.MyImageInterface = (PIMAGE_INTERFACE)GetInterface_v4("psi.image", TRUE, FALSE DBG_SRC);
+		if (!g.MyImageInterface)
+			g.MyImageInterface = (PIMAGE_INTERFACE)GetInterface_v4( "image", TRUE, FALSE DBG_SRC );
 		if( !g.MyImageInterface )
 			g.MyImageInterface = (PIMAGE_INTERFACE)GetInterface( "real_image" );
 		if( !g.MyImageInterface )
@@ -383,7 +385,9 @@ void GetMyInterface( void )
 	}
 	if( !g.MyDisplayInterface )
 	{
-		g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface_v4( "render", TRUE, FALSE DBG_SRC );
+		g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface_v4("psi.render", TRUE, FALSE DBG_SRC);
+		if (!g.MyImageInterface)
+			g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface_v4( "render", TRUE, FALSE DBG_SRC );
 		if( !g.MyImageInterface )
 			g.MyDisplayInterface = (PRENDER_INTERFACE)GetInterface( "video" );
 		if( !g.MyDisplayInterface )
