@@ -668,9 +668,9 @@ static void handleStatus( uintptr_t psv, PSI_CONTROL pc, int done, int okay ) {
 					+ ( l3 = StrLen( fdData.pSizeFile->path ) )
 					+ ( l4 = StrLen( fdData.pSizeFile->file ) )
 					+ 4;
-				TEXTCHAR buf[128];
+				TEXTCHAR buf[512];   // was [128] with snprintf told 256: a long font path overflowed the stack
 				PFONTDATA pResult;// = (PFONTDATA)Allocate( resultsize );
-				snprintf( buf, 256, "pick,%d,%d,%d,%d,%d,%d,%s/%s"
+				snprintf( buf, sizeof( buf ), "pick,%d,%d,%d,%d,%d,%d,%s/%s"
 					, (int)( fdData.nFontEntry )
 					, (int)( fdData.nFontStyle )
 					, (int)( fdData.nSizeFile )
