@@ -946,7 +946,7 @@ SFTFont PickScaledFontWithDone( int32_t x, int32_t y
 	pc = MakeRadioButton( fdData.pFrame
 						, 320, 88
 						, 95, 15
-						, CHK_8BIT, "8 bit", 1
+						, CHK_8BIT, "8 bit", 2
 						 , RADIO_CALL_CHECKED
 						, SetFontAlphaSelection, (uintptr_t)&fdData );
 	if( fdData.flags.render_depth == 3 )
@@ -954,7 +954,7 @@ SFTFont PickScaledFontWithDone( int32_t x, int32_t y
 	pc = MakeRadioButton( fdData.pFrame
 						, 320, 102
 						, 95, 15
-						, CHK_2BIT, "2 bit", 1
+						, CHK_2BIT, "2 bit", 2
 						 , RADIO_CALL_CHECKED
 						, SetFontAlphaSelection, (uintptr_t)&fdData );
 	if( fdData.flags.render_depth == 2 )
@@ -962,7 +962,7 @@ SFTFont PickScaledFontWithDone( int32_t x, int32_t y
 	pc = MakeRadioButton( fdData.pFrame
 							  , 320, 116
 							  , 95, 15
-							  , CHK_MONO, "mono", 1
+							  , CHK_MONO, "mono", 2
 								, RADIO_CALL_CHECKED
 							  , SetFontAlphaSelection, (uintptr_t)&fdData );
 	if( fdData.flags.render_depth == 0 ||

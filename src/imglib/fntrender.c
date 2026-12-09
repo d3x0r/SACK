@@ -443,6 +443,8 @@ struct font_renderer_tag {
 	POINTER font_memory;
 	size_t font_memory_size;
 	FT_Face face;
+	FT_Face fallback[4];   // faces for glyphs `face` lacks, sized to match; loaded on first miss
+	int fallbacksLoaded;
 	FT_Glyph glyph;
 	FT_GlyphSlot slot;
 	SFTFont ResultFont;
@@ -1439,6 +1441,45 @@ static LOGICAL IsColorEmojiFont( FT_Face face ) {
 // this should therefore cache this information with the fonts
 // it has created...
 
+// Fonts tried, in order, for a character the selected font has no glyph
+// for (box drawing, blocks, arrows, symbols...). Missing files are skipped.
+static const char *fallbackFontFiles[] = {
+#ifdef _WIN32
+	"C:/Windows/Fonts/consola.ttf",
+	"C:/Windows/Fonts/seguisym.ttf",
+	"C:/Windows/Fonts/segoeui.ttf",
+	"C:/Windows/Fonts/arialuni.ttf",
+#else
+	"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+	"/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+	"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+	"/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
+#endif
+};
+
+// Open the fallback faces for this renderer, each sized so its line height
+// matches the main face's. Called under fg.cs.
+static void LoadFallbackFaces( PFONT_RENDERER renderer ) {
+	int n = 0;
+	renderer->fallbacksLoaded = 1;
+	FT_Pos height = renderer->face->size
+		? renderer->face->size->metrics.ascender - renderer->face->size->metrics.descender : 0;
+	if( !height ) return;
+	for( int i = 0; i < (int)( sizeof( fallbackFontFiles ) / sizeof( fallbackFontFiles[0] ) ) && n < 4; i++ ) {
+		FT_Face f;
+		if( FT_New_Face( fg.library, fallbackFontFiles[i], 0, &f ) ) continue;
+		if( !FT_IS_SCALABLE( f ) ) { FT_Done_Face( f ); continue; }
+		FT_Size_RequestRec req;
+		req.type = FT_SIZE_REQUEST_TYPE_CELL;   // ascender - descender, as `height` is measured
+		req.width = 0;
+		req.height = height;
+		req.horiResolution = 0;
+		req.vertResolution = 0;
+		if( FT_Request_Size( f, &req ) ) { FT_Done_Face( f ); continue; }
+		renderer->fallback[n++] = f;
+	}
+}
+
 void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, INDEX idx )
 {
 	if( font && font->character[idx] )
@@ -1493,16 +1534,23 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 	if( !renderer->font->character[idx] )
 	{
 		FT_Face face = renderer->face;
+		FT_Face mainFace = renderer->face;
 		FT_Error status;
 		FT_ULong code = (FT_ULong)idx;
+		int glyph_index = 0;
 		// A face without a Unicode charmap (legacy .fon in an OEM/symbol
 		// charset) is byte-coded in some codepage we don't track: only
-		// ASCII is known to match. Everything else gets no glyph.
-		if( face->charmap && face->charmap->encoding != FT_ENCODING_UNICODE && idx >= 0x7F ) {
-			LeaveCriticalSec( &fg.cs );
-			return;
+		// ASCII is known to match. Anything else comes from a fallback.
+		if( !( face->charmap && face->charmap->encoding != FT_ENCODING_UNICODE && idx >= 0x7F ) )
+			glyph_index = FT_Get_Char_Index( face, code );
+		if( glyph_index <= 0 && idx >= 0x20 ) {
+			if( !renderer->fallbacksLoaded )
+				LoadFallbackFaces( renderer );
+			for( int i = 0; i < 4 && renderer->fallback[i]; i++ ) {
+				glyph_index = FT_Get_Char_Index( renderer->fallback[i], code );
+				if( glyph_index > 0 ) { face = renderer->fallback[i]; break; }
+			}
 		}
-		int glyph_index = FT_Get_Char_Index( face, code );
 		if( glyph_index <= 0 ) {
 			LeaveCriticalSec( &fg.cs );
 			return;
@@ -1520,9 +1568,9 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 
 		{
 			//int ascent = CEIL(face->glyph->metrics.horiBearingY);
-			int ascent = CEIL( face->size->metrics.ascender );
-			int descent = CEIL( face->size->metrics.descender );
-			int height = CEIL( face->size->metrics.height );
+			int ascent = CEIL( mainFace->size->metrics.ascender );
+			int descent = CEIL( mainFace->size->metrics.descender );
+			int height = CEIL( mainFace->size->metrics.height );
 			if( height > renderer->font->height ) {
 				renderer->font->height = height;
 				renderer->font->baseline = ascent +
@@ -1533,6 +1581,12 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 			}
 		}
 		//lprintf( "advance and height... %d %d", ( face->glyph->linearVertAdvance>>16 ), renderer->font->height );
+		int advance = (face->face_flags & FT_FACE_FLAG_SCALABLE)
+			? (int)(face->glyph->linearHoriAdvance >> 16)
+			: (int)(face->glyph->advance.x >> 6);
+		// A borrowed glyph in a fixed-pitch font keeps the font's cell width.
+		if( face != mainFace && FT_IS_FIXED_WIDTH( mainFace ) )
+			advance = CEIL( mainFace->size->metrics.max_advance );
 		switch( face->glyph->format )
 		{
 		case FT_GLYPH_FORMAT_OUTLINE:
@@ -1561,9 +1615,7 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 								, &face->glyph->bitmap
 								, &face->glyph->metrics
 								, face->glyph->bitmap_left // left offset?
-					, (face->face_flags & FT_FACE_FLAG_SCALABLE)
-					? (face->glyph->linearHoriAdvance >> 16)
-					: (face->glyph->advance.x >> 6)
+					, advance
 				);
 			}
 			else if( ( face->glyph->bitmap.pixel_mode == FT_PIXEL_MODE_MONO )
@@ -1575,10 +1627,7 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 								, &face->glyph->bitmap
 								, &face->glyph->metrics
 								, face->glyph->bitmap_left // left offset?
-								, (face->face_flags & FT_FACE_FLAG_SCALABLE)
-							? (face->glyph->linearHoriAdvance >> 16)
-							:( face->glyph->advance.x >> 6 )
-								//face->glyph->linearHoriAdvance>>16
+								, advance
 									);
 			}
 			else
@@ -1588,9 +1637,7 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 									, &face->glyph->bitmap
 									, &face->glyph->metrics
 									, face->glyph->bitmap_left // left offset?
-					, (face->face_flags & FT_FACE_FLAG_SCALABLE)
-					? (face->glyph->linearHoriAdvance >> 16)
-					: (face->glyph->advance.x >> 6)
+					, advance
 					, ((renderer->flags & 3)>=2)?8:2 );
 			}
 			break;
@@ -1862,6 +1909,35 @@ try_another_default:
 					return NULL;
 				}
 
+				// A .fon holds each pixel size as its own face, one strike
+				// each; face 0 is just the first size. Open the face whose
+				// strike is nearest the requested height.
+				if( !FT_IS_SCALABLE( renderer->face ) && renderer->face->num_faces > 1
+				    && renderer->font_memory ) {
+					FT_Long want = ScaleValue( &renderer->height_scale, nHeight );
+					FT_Long bestd = -1;
+					int best = -1;
+					for( int fi = 0; fi < renderer->face->num_faces; fi++ ) {
+						FT_Face f;
+						if( FT_New_Memory_Face( fg.library, (FT_Byte*)renderer->font_memory
+						                      , (FT_Long)renderer->font_memory_size, fi, &f ) )
+							continue;
+						for( int s = 0; s < f->num_fixed_sizes; s++ ) {
+							FT_Long h = f->available_sizes[s].height;
+							FT_Long d = h > want ? h - want : want - h;
+							if( bestd < 0 || d < bestd ) { bestd = d; best = fi; }
+						}
+						FT_Done_Face( f );
+					}
+					if( best > 0 ) {
+						FT_Face f;
+						if( !FT_New_Memory_Face( fg.library, (FT_Byte*)renderer->font_memory
+						                       , (FT_Long)renderer->font_memory_size, best, &f ) ) {
+							FT_Done_Face( renderer->face );
+							renderer->face = f;
+						}
+					}
+				}
 				if( !renderer->fontname[0] )
 				{
 					FT_Face face = renderer->face;
