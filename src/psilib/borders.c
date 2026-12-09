@@ -1217,6 +1217,12 @@ void UpdateSurface( PSI_CONTROL pc )
 		top = FrameBorderYOfs(pc, border, GetText(pc->caption.text));
 		right = FrameBorderX(pc, border);
 		bottom = FrameBorderY(pc, border, GetText(pc->caption.text));
+		// The cached height was taken at creation / SetControlText; a font
+		// change since then (SetCommonFont -> here) needs it re-measured, or
+		// the caption image keeps the old height while `top` uses the new.
+		// A custom DrawCaption owns its height (SetCaptionHeight).
+		if( !pc->parent && !pc->DrawCaption )
+			pc->nCaptionHeight = CaptionHeight( pc, GetText( pc->caption.text ) ) - 1;
 		if( pc->pCaptionImage )
 		{
 			MoveImage( pc->pCaptionImage, left, FrameCaptionYOfs( pc, border ) );

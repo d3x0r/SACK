@@ -1494,7 +1494,15 @@ void IMGVER(InternalRenderFontCharacter)( PFONT_RENDERER renderer, PFONT font, I
 	{
 		FT_Face face = renderer->face;
 		FT_Error status;
-		int glyph_index = FT_Get_Char_Index( face, (FT_ULong)idx );
+		FT_ULong code = (FT_ULong)idx;
+		// A face without a Unicode charmap (legacy .fon in an OEM/symbol
+		// charset) is byte-coded in some codepage we don't track: only
+		// ASCII is known to match. Everything else gets no glyph.
+		if( face->charmap && face->charmap->encoding != FT_ENCODING_UNICODE && idx >= 0x7F ) {
+			LeaveCriticalSec( &fg.cs );
+			return;
+		}
+		int glyph_index = FT_Get_Char_Index( face, code );
 		if( glyph_index <= 0 ) {
 			LeaveCriticalSec( &fg.cs );
 			return;
@@ -1652,7 +1660,29 @@ static SFTFont DoInternalRenderFontFile( PFONT_RENDERER renderer )
 				req.horiResolution = 0;
 				req.vertResolution = 0;
 
-				error = FT_Request_Size( renderer->face, &req );
+				// A bitmap-only face (.fon, bitmap strikes) can't be scaled;
+				// FT_Request_Size fails on it and every glyph then loads at
+				// no size. Select the strike closest to the requested height.
+				if( !FT_IS_SCALABLE( renderer->face ) && renderer->face->num_fixed_sizes > 0 ) {
+					FT_Face f = renderer->face;
+					FT_Long want = req.height >> 6;
+					int best = 0;
+					FT_Long bestd = -1;
+					for( int i = 0; i < f->num_fixed_sizes; i++ ) {
+						FT_Long h = f->available_sizes[i].height;
+						FT_Long d = h > want ? h - want : want - h;
+						if( bestd < 0 || d < bestd ) { bestd = d; best = i; }
+					}
+					error = FT_Select_Size( f, best );
+				} else
+					error = FT_Request_Size( renderer->face, &req );
+				// FreeType only makes a Unicode charmap current by default. A
+				// .fon in an OEM/symbol charset has none, so face->charmap is
+				// NULL and every FT_Get_Char_Index returns 0. Use whatever
+				// charmap it has; codes are then translated in
+				// InternalRenderFontCharacter.
+				if( !renderer->face->charmap && renderer->face->num_charmaps > 0 )
+					FT_Set_Charmap( renderer->face, renderer->face->charmaps[0] );
 			}
 			/*
 			error = FT_Set_Pixel_Sizes( renderer->face
@@ -1775,6 +1805,10 @@ try_another_default:
 						//lprintf( "memopen %s", renderer->file );
 						error = OpenFontFile( renderer->file, &renderer->font_memory, &renderer->font_memory_size, &renderer->face, face_idx, TRUE );
 					}
+					// A failed open leaves face NULL: skip the style fixups and
+					// let the !face || error check below clean up. (Picking a
+					// Bold style the file couldn't open wrote through NULL here.)
+					if( !error && renderer->face ) {
 					if( IsColorEmojiFont( renderer->face ) )
 						renderer->flags |= FONT_FLAG_COLOR;
 #if rotation_was_italic
@@ -1807,6 +1841,7 @@ try_another_default:
 					//$	((FT_FaceRec*)renderer->face)->style_flags |= FT_STYLE_FLAG_ITALIC;
 					if( renderer->flags & FONT_FLAG_BOLD )
 						((FT_FaceRec*)renderer->face)->style_flags |= FT_STYLE_FLAG_BOLD;
+					}
 
 				}
 				else
@@ -1869,6 +1904,7 @@ static int RecheckCache( CTEXTSTR entry, uint32_t *pe
 SFTFont IMGVER(RenderScaledFontData)( PFONTDATA pfd, PFRACTION width_scale, PFRACTION height_scale )
 {
 	LOGICAL delete_pfd = FALSE;
+	const char *pick_path = NULL;   // "pick," text: the file path at its end
 #define fname(base) base
 #define sname(base) fname(base) + (StrLen(base)+1)
 #define fsname(base) sname(base) + StrLen(sname(base)+1)
@@ -1884,6 +1920,17 @@ SFTFont IMGVER(RenderScaledFontData)( PFONTDATA pfd, PFRACTION width_scale, PFRA
 		{
 			PFONTDATA newpfd;
 			newpfd = NewPlus( FONTDATA, 256 );
+			// The text ends with the font's file path (after the 7th comma).
+			// The indexes before it only mean something against the font
+			// cache they were picked from; keep the path so the font can
+			// still be rendered when they don't resolve. pfd (the text) lives
+			// until the caller frees it, after this returns.
+			{
+				const char *p = (const char*)pfd;
+				int commas = 0;
+				while( *p && commas < 7 ) if( *p++ == ',' ) commas++;
+				pick_path = ( commas == 7 && *p ) ? p : NULL;
+			}
 
 			newpfd->magic = MAGIC_PICK_FONT;
 			{
@@ -1968,6 +2015,19 @@ SFTFont IMGVER(RenderScaledFontData)( PFONTDATA pfd, PFRACTION width_scale, PFRA
 			return return_font;
 		}
 		//lprintf( "[%s][%s][%s]", name1, name2, name3 );
+		if( pick_path ) {
+			// Not in this cache (not loaded yet, or rebuilt in another
+			// order): render the file it named directly.
+			SFTFont return_font = IMGVER(InternalRenderFontFile)( pick_path
+			                                                     , pfd->nWidth
+			                                                     , pfd->nHeight
+			                                                     , width_scale
+			                                                     , height_scale
+			                                                     , pfd->flags );
+			if( delete_pfd )
+				Deallocate( PFONTDATA, pfd );
+			return return_font;
+		}
 	}
 	else if( pfd->magic == MAGIC_RENDER_FONT )
 	{
