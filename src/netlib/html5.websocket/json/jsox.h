@@ -289,6 +289,14 @@ struct jsox_parse_state {
 	LOGICAL numberExponent;
 	LOGICAL numberFromHex;
 	LOGICAL numberFromDate;
+	// Where a date literal has got to, so a ':' joins it only while one still can.
+	// ISO 8601 puts at most two colons in a time (hh:mm:ss) and one in a zone offset
+	// (+hh:mm), and 'Z' closes the literal, so counting them says where the date ends
+	// and -- in a tagged body -- the key separator begins.
+	LOGICAL numberTimeStarted;
+	int numberTimeColons;
+	LOGICAL numberOffsetStarted;
+	LOGICAL numberDateClosed;
 	LOGICAL numberFromBigInt;
 
 	PVARTEXT pvtError;

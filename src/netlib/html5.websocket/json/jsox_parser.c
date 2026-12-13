@@ -589,7 +589,8 @@ static int openObject( struct jsox_parse_state *state, struct jsox_output_buffer
 	//let tmpobj = {};
 	if( state->word > JSOX_WORD_POS_RESET && state->word < JSOX_WORD_POS_FIELD ) {
 		recoverIdent( state, output, -1 );
-		if( !state->completedString ) {
+		// a value that completed itself has written its nul and set its own length
+		if( !state->completedString && ( !( output->pos > state->val.string && output->pos[-1] == 0 ) ) ) {
 			state->val.stringLen = output->pos - state->val.string;
 		}
 	}
@@ -1204,7 +1205,9 @@ int recoverIdent( struct jsox_parse_state *state, struct jsox_output_buffer* out
 		openArray( state, output, 0 );
 	else if( cInt == 58/*':'*/ ) {
 		state->word = JSOX_WORD_POS_RESET; // well.. it is.  It's already a fairly commited value.
-		if( !state->completedString ) {
+		// a value that completed itself -- a number, a BigInt, a date -- has written its
+		// nul and set its own length already; measuring again counts that nul
+		if( !state->completedString && ( !( output->pos > state->val.string && output->pos[-1] == 0 ) ) ) {
 			state->completedString = TRUE;
 			state->val.stringLen = output->pos - state->val.string;
 		}
@@ -1213,7 +1216,8 @@ int recoverIdent( struct jsox_parse_state *state, struct jsox_output_buffer* out
 #endif
 	} else if( cInt == 44/*','*/ ) {
 		state->word = JSOX_WORD_POS_RESET; // well.. it is.  It's already a fairly commited value.
-		if( !state->completedString ) {
+		// as above: the nul is not part of the text
+		if( !state->completedString && ( !( output->pos > state->val.string && output->pos[-1] == 0 ) ) ) {
 			state->completedString = TRUE;
 			state->val.stringLen = output->pos - state->val.string;
 }
@@ -1224,7 +1228,8 @@ int recoverIdent( struct jsox_parse_state *state, struct jsox_output_buffer* out
 		// ignore white space.
 		if( cInt == 32/*' '*/ || cInt == 13 || cInt == 10 || cInt == 9 || cInt == 11/*VT*/ || cInt == 12/*FF*/ || cInt == 0xFEFF || cInt == 0x2028 || cInt == 0x2029 ) {
 			state->word = JSOX_WORD_POS_END;
-			if( !state->completedString ) {
+			// as just below: a value that completed itself has already set its length
+			if( !state->completedString && ( !( output->pos > state->val.string && output->pos[-1] == 0 ) ) ) {
 				state->completedString = TRUE;
 				state->val.stringLen = output->pos - state->val.string;
 }
@@ -1248,9 +1253,17 @@ int recoverIdent( struct jsox_parse_state *state, struct jsox_output_buffer* out
 		}
 		else if( cInt == 44/*','*/ || cInt == 125/*'}'*/ || cInt == 93/*']'*/ || cInt == 58/*':'*/ ) {
 			if( !state->val.string )  state->val.string = output->pos;
-			state->val.value_type = JSOX_VALUE_STRING;
+			// A number, BigInt or date puts the delimiter back and completes itself first,
+			// writing its nul and setting stringLen; the delimiter is then read again and
+			// arrives here with output->pos past that nul.  Measuring again counted it, so
+			// every numeric key came through one byte long -- `{1:2}` keyed on "1 " and
+			// `map{1:x}` likewise, which no lookup with "1" can ever match.  The same move
+			// is made where ']' closes an array; see the note there.
+			if( !( output->pos > state->val.string && output->pos[-1] == 0 ) ) {
+				state->val.value_type = JSOX_VALUE_STRING;
+				state->val.stringLen = output->pos - state->val.string;
+			}
 			state->word = JSOX_WORD_POS_END;
-			state->val.stringLen = output->pos - state->val.string;
 			// don't add the cInt; but do commit the rest of the string.
 			//vtprintf( state->pvtError, "invalid character; unexpected %c at %" _size_f "  %" _size_f ":%" _size_f, cInt, state->n, state->line, state->col );
 		} else {
@@ -2749,6 +2762,10 @@ int jsox_parse_add_data( struct jsox_parse_state *state
 								if( twoValuesNoSeparator( state ) ) break;
 							state->numberFromBigInt = FALSE;
 							state->numberFromDate = FALSE;
+							state->numberTimeStarted = FALSE;
+							state->numberTimeColons = 0;
+							state->numberOffsetStarted = FALSE;
+							state->numberDateClosed = FALSE;
 							state->exponent = FALSE;
 							state->exponent_sign = FALSE;
 							state->exponent_digit = FALSE;
@@ -2801,7 +2818,19 @@ int jsox_parse_add_data( struct jsox_parse_state *state
 							// unconditionally swallowed them everywhere and made the
 							// exponent handling below unreachable -- "123+44" silently
 							// became 12344, and "1e+5" only worked by falling in here.
-							else if( c == ':' || c == 'T' || c == 'Z'
+							// A ':' belongs to the literal only while ISO-8601 still has a place
+							// for one: two in the time after the 'T', one more inside a zone
+							// offset, and none at all once a 'Z' has closed it.  This took every
+							// ':' without even asking whether a date was being read, so the ':'
+							// that ends a key was swallowed into the number and the value after
+							// it was reported as unexpected -- `map{2026-01-02:x}`, and with it
+							// every Date that stringify writes as a Map key.
+							else if( ( c == ':'
+							         && !state->numberDateClosed
+							         && ( state->numberOffsetStarted
+							            ? ( state->numberTimeColons < 3 )
+							            : ( state->numberTimeStarted && state->numberTimeColons < 2 ) ) )
+							      || c == 'T' || c == 'Z'
 							      || ( ( c == '-' || c == '+' )
 							         && ( state->numberFromDate
 							            || ( c == '-'
@@ -2813,7 +2842,28 @@ int jsox_parse_add_data( struct jsox_parse_state *state
 								// Returns 2011-10-05T14:48:00.000Z
 								*/
 								(*output->pos++) = c;
+								if( c == ':' )
+									state->numberTimeColons++;
+								else if( c == 'T' )
+									state->numberTimeStarted = TRUE;
+								else if( c == 'Z' )
+									// a zone says the literal is finished; nothing more can join it
+									state->numberDateClosed = TRUE;
+								else if( state->numberTimeStarted ) {
+									// a sign after the time is the offset, which carries its own ':'
+									state->numberOffsetStarted = TRUE;
+									state->numberTimeColons = 2;
+								}
 								if( c != '+' && c != '-' )
+									state->numberFromDate = TRUE;
+								else if( c == '-'
+								       && ( ( output->pos - state->val.string ) == 5
+								         || ( output->pos - state->val.string ) == 8 ) )
+									// Taken by the position test just above, so it is a
+									// YYYY-MM-DD separator rather than a zone offset or a
+									// subtraction.  Nothing said so, and value_type is what
+									// decides a date, so a date with no time came back as its
+									// year with the rest dropped -- `2026-01-02` parsed as 2026.
 									state->numberFromDate = TRUE;
 							}
 							else if( state->fromHex && state->val.string[1] == 'x'
