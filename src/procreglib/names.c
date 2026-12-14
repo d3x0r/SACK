@@ -921,7 +921,7 @@ PROCREG_PROC( LOGICAL, RegisterFunctionExx )( PCLASSROOT root
 {
 	if( root || name_class )
 	{
-		PNAME newname = GetFromSet( NAME, &l.NameSet );//Allocate( sizeof( NAME ) );
+		PNAME newname = GetFromSet( NAME, &l.NameSet );
 		TEXTCHAR strippedargs[256];
 		CTEXTSTR func_name = real_name?real_name:public_name;
 		CTEXTSTR root_func_name = func_name;
@@ -2272,7 +2272,8 @@ void ReadConfiguration( void )
 			{
 				success = ProcessConfigurationFile( pch, l.config_filename, 0 );
 				if( !success )
-					lprintf( "Failed to open custom interface configuration file:%s", l.config_filename );				
+					if( l.flags.bTraceInterfaceLoading )lprintf( "Failed to open custom interface configuration file:%s", l.config_filename );
+					else;//
 				else
 					l.flags.bInterfacesLoaded = 1;
 
@@ -2679,7 +2680,7 @@ public ref class ProcReg
 	{
 		if( name_class )
 		{
-			PNAME newname = GetFromSet( NAME, &l.NameSet );//Allocate( sizeof( NAME ) );
+			PNAME newname = GetFromSet( NAME, &l.NameSet );
 			TEXTCHAR strippedargs[256];
 			pin_ptr<const WCHAR> tmp2 = PtrToStringChars(name_class);
 			CTEXTSTR __name_class = DupWideToText( tmp2 );
