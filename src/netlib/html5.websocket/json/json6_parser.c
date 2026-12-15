@@ -1194,7 +1194,13 @@ int json6_parse_add_data( struct json_parse_state *state
 									break;
 								}
 								else {
-									if( state->parse_context == CONTEXT_UNKNOWN ) {
+									// Whether a stray character ends the number quietly or faults turns on
+									// whether more text is still coming, not on where in the document the number
+									// sits -- the rule json6.js and jsox.mjs both use.  Keyed to the context
+									// instead, a trailing letter at the top level just finished the value and the
+									// rest of the text was dropped without a word: `14g` returned 14 and `.05x23`
+									// returned 0.05, where both JS parsers fault.
+									if( !state->complete_at_end ) {
 										(*output->pos) = 0;
 										break;
 									}
