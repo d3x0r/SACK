@@ -103,6 +103,8 @@ struct saved_location
 	uint32_t w, h;
 };
 
+//#define SetCursor(n) do { lprintf( "Set cursor called... %d", __LINE__ ); SetCursor( n ); } while(0)
+
 struct sprite_method_tag
 {
 	PRENDERER renderer;
@@ -2148,6 +2150,11 @@ VideoWindowProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 				lprintf( "%d,%d Hit Test is Client", p.x,p.y );
 #endif
 		}
+		{
+			PVIDEO hVideo = (PVIDEO)GetWindowLongPtr(hWnd, WD_HVIDEO);
+			if( hVideo->flags.bNoMouse ) Return HTNOWHERE;
+		}
+
 		Return HTCLIENT;
 		//Return HTNOWHERE;
 #endif
@@ -4940,22 +4947,15 @@ RENDER_PROC (PVIDEO, OpenDisplaySizedAt) (uint32_t attr, uint32_t wx, uint32_t w
 		x = CW_USEDEFAULT;
 	if (y == -1)
 		y = CW_USEDEFAULT;
-#ifdef UNDER_CE
-	l.WindowBorder_X = 0;
-	l.WindowBorder_Y = 0;
-#else
 	l.WindowBorder_X = GetSystemMetrics (SM_CXFRAME);
 	l.WindowBorder_Y = GetSystemMetrics (SM_CYFRAME)
 		+ GetSystemMetrics (SM_CYCAPTION) + GetSystemMetrics (SM_CYBORDER);
-#endif
 	// NOT MULTI-THREAD SAFE ANYMORE!
 	//lprintf( "Hardcoded right here for FULL window surfaces, no native borders." );
 	hNextVideo->flags.bFull = TRUE;
-#ifndef UNDER_CE
 	if( l.UpdateLayeredWindow )
 		hNextVideo->flags.bLayeredWindow = (attr & DISPLAY_ATTRIBUTE_LAYERED)?1:(l.flags.bLayeredWindowDefault);
 	else
-#endif
 		hNextVideo->flags.bLayeredWindow = 0;
 	hNextVideo->flags.bNoRedirect = (attr & DISPLAY_ATTRIBUTE_NO_REDIRECT) ? TRUE : FALSE;
 
@@ -6297,6 +6297,7 @@ PRIORITY_PRELOAD( VideoRegisterInterface, VIDLIB_PRELOAD_PRIORITY )
 	l.RegisterTouchWindow = (BOOL (WINAPI *)( HWND, ULONG  ))LoadFunction( "user32.dll", "RegisterTouchWindow" );
 #endif
    l.pii = GetImageInterface();
+   hCursor = LoadCursor(NULL, IDC_ARROW);
 
 #endif
 	{
